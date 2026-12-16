@@ -1,0 +1,54 @@
+# ============================================================
+# Bioequivalence app — repository hygiene
+# ============================================================
+
+# --- Agent working area (per project instruction: everything the
+# agent creates lives in .dsh/ and stays out of the public repo) ---
+.dsh/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# --- Large reference data (2.5 GB study archive; not distributable) ---
+Data/
+
+# --- Volunteer / subject-level data (privacy: keep out of public repo) ---
+RawData/
+
+# --- Streamlit ---
+.streamlit/secrets.toml
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Environments & secrets ---
+.env
+.env.*
+
+# --- OS / editor junk ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.idea/
+.vscode/
+
+# --- Logs ---
+*.log

@@ -1,0 +1,16 @@
+# Core numerical stack
+numpy>=2.0
+pandas>=2.2
+scipy>=1.11
+statsmodels>=0.14
+# patsy is imported directly by abe_pk_analysis.py (build_design_matrices); statsmodels also requires it
+patsy>=0.5
+
+# Interface
+streamlit>=1.35
+plotly>=5.20
+altair>=5.0
+openpyxl>=3.1
+
+# Testing
+pytest>=8.0

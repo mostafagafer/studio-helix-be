@@ -38,6 +38,8 @@ import patsy
 import statsmodels.formula.api as smf
 from scipy import stats
 
+from be_stats import _normalize_treatment
+
 
 FDA_LOWER = 0.80
 FDA_UPPER = 1.25
@@ -414,6 +416,23 @@ def run_abe_analysis(
     validate_columns(pk_df, required, "PK dataset")
 
     data = pk_df[required].copy()
+
+    # Make treatment labels robust to common BE variants (T/R, Test/Ref,
+    # TEST/REF, Tablet/Capsule, ...), mirroring be_stats' replicate path.
+    # Normalize the treatment column and the requested labels into the
+    # canonical {T, R} space, but only adopt the normalization when it keeps
+    # the two treatments distinct and present -- arbitrary labels (e.g.
+    # product names) would otherwise collapse onto one level, so fall back to
+    # the literal labels the caller passed in that case.
+    norm_test = _normalize_treatment(test_label)
+    norm_ref = _normalize_treatment(reference_label)
+    if norm_test != norm_ref:
+        normalized = data["treatment"].map(_normalize_treatment)
+        levels = sorted(set(normalized))
+        if len(levels) == 2 and norm_test in levels and norm_ref in levels:
+            data["treatment"] = normalized
+            test_label, reference_label = norm_test, norm_ref
+
     data[metric] = pd.to_numeric(data[metric], errors="coerce")
     data = data.dropna(subset=[metric])
     data = data[data[metric] > 0].copy()

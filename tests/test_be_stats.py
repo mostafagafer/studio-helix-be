@@ -342,6 +342,34 @@ def test_unscaled_matches_2x2_pipeline_point_estimates_and_se_identity():
     assert two_stage.stderr == pytest.approx(se_no_period, rel=1e-9)
 
 
+def test_run_abe_analysis_treatment_label_invariance():
+    """GMR/SE must not depend on the treatment-label convention.
+
+    T/R, TEST/REF and Test/Ref all normalize to the same canonical {T, R}
+    contrast, so relabeling the data (and the requested labels together) must
+    leave the estimate and SE unchanged for both the anova and mixedlm paths.
+    Regression guard: the Streamlit app hardcodes TEST/REF while uploaded
+    studies often use T/R, and a mismatch used to crash run_abe_analysis.
+    """
+    import abe_pk_analysis as ap
+
+    df = _make_2x2(np.random.default_rng(21), delta=0.03)
+    variants = [
+        (df, "T", "R"),
+        (df.assign(treatment=df["treatment"].map({"T": "TEST", "R": "REF"})), "TEST", "REF"),
+        (df.assign(treatment=df["treatment"].map({"T": "Test", "R": "Ref"})), "Test", "Ref"),
+    ]
+    for method in ("anova", "mixedlm"):
+        outs = [
+            ap.run_abe_analysis(d, "AUCinf", test_label=tl, reference_label=rl,
+                                be_method=method)
+            for d, tl, rl in variants
+        ]
+        for out in outs[1:]:
+            assert out.gmr == pytest.approx(outs[0].gmr, rel=1e-6)
+            assert out.se == pytest.approx(outs[0].se, rel=1e-6)
+
+
 def test_unscaled_pass_fail_boundaries():
     # delta = ln(1.25) exactly -> CI upper touches 1.25 boundary; below -> pass
     df_pass = _make_2x2(np.random.default_rng(7), delta=0.0, noise_sd=0.05)

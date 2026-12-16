@@ -332,6 +332,26 @@ def calculate_pk_parameters(
     return pd.DataFrame(rows)
 
 
+def _get_patsy_design_info(result):
+    """
+    Return the patsy DesignInfo behind a formula-fitted model.
+
+    statsmodels < 0.15 exposed it as ``model.data.design_info``. statsmodels
+    >= 0.15 removed that attribute, so reconstruct it from the formula and
+    frame the model still stores by re-evaluating the right-hand side with
+    patsy. Both branches yield an identical DesignInfo (same columns, same
+    contrast coding), so the LS-mean construction downstream is unchanged.
+    """
+    data = result.model.data
+    design_info = getattr(data, "design_info", None)
+    if design_info is not None:
+        return design_info
+    formula = data.formula
+    frame = data.frame
+    rhs = formula.split("~", 1)[1] if "~" in formula else formula
+    return patsy.dmatrix(rhs, frame).design_info
+
+
 def _lsmean_design_vector(
     result,
     data: pd.DataFrame,
@@ -345,7 +365,7 @@ def _lsmean_design_vector(
     requested level, while sequence and period are averaged equally over their
     observed design levels.
     """
-    design_info = result.model.data.design_info
+    design_info = _get_patsy_design_info(result)
     sequences = sorted(data["sequence"].dropna().unique())
     periods = sorted(data["period"].dropna().unique())
 
@@ -355,8 +375,19 @@ def _lsmean_design_vector(
         for period in periods
     ]
     design = patsy.build_design_matrices([design_info], pd.DataFrame(rows))[0]
-    mean_vector = np.asarray(design).mean(axis=0)
-    return pd.Series(mean_vector, index=result.fe_params.index)
+    column_names = list(design_info.column_names)
+    mean_series = pd.DataFrame(np.asarray(design), columns=column_names).mean(axis=0)
+    # Align by parameter name rather than position: exog column ordering can
+    # differ across statsmodels versions, and name-based alignment is
+    # order-independent. A hard error here (instead of silent NaNs) guarantees
+    # the design and the fitted model stay in lockstep.
+    aligned = mean_series.reindex(result.fe_params.index)
+    if aligned.isna().any():
+        missing = list(result.fe_params.index[aligned.isna()])
+        raise ValueError(
+            f"LS-mean design matrix is missing columns for parameters: {missing}"
+        )
+    return pd.Series(np.asarray(aligned, dtype=float), index=result.fe_params.index)
 
 
 def run_abe_analysis(
